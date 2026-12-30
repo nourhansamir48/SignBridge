@@ -3,77 +3,411 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SignBridge | Communication Assistant</title>
+    <meta name="theme-color" content="#0F766E" />
+    <title>SignBridge — Communication Workspace</title>
     <link rel="stylesheet" href="style.css" />
+    <script src="script.js" defer></script>
   </head>
-
   <body>
-    <header class="header">
-      <h1>SignBridge</h1>
-      <p>AI-Powered Communication Assistant</p>
+    <svg
+      class="svg-library"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <symbol id="i-wave" viewBox="0 0 24 24">
+        <path d="M2 12h3l3-8 4 16 4-12 3 4h3" />
+      </symbol>
+      <symbol id="i-mic" viewBox="0 0 24 24">
+        <rect x="9" y="2" width="6" height="13" rx="3" />
+        <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8" />
+      </symbol>
+      <symbol id="i-stop" viewBox="0 0 24 24">
+        <rect x="6" y="6" width="12" height="12" rx="2" />
+      </symbol>
+      <symbol id="i-sparkles" viewBox="0 0 24 24">
+        <path
+          d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3ZM20 2v4M18 4h4"
+        />
+      </symbol>
+      <symbol id="i-file" viewBox="0 0 24 24">
+        <path
+          d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8ZM14 2v6h6M8 13h8M8 17h8"
+        />
+      </symbol>
+      <symbol id="i-access" viewBox="0 0 24 24">
+        <circle cx="12" cy="4" r="2" />
+        <path d="m4 8 8 2 8-2M12 10v5M12 15l-5 7M12 15l5 7" />
+      </symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24">
+        <path d="M20.9 13.3A9 9 0 0 1 10.7 3.1 9 9 0 1 0 20.9 13.3Z" />
+      </symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4" />
+        <path
+          d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"
+        />
+      </symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24">
+        <rect x="8" y="8" width="12" height="13" rx="2" />
+        <path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3" />
+      </symbol>
+      <symbol id="i-edit" viewBox="0 0 24 24">
+        <path d="m15 5 4 4M4 20l5-1 12-12-4-4L5 15l-1 5Z" />
+      </symbol>
+      <symbol id="i-download" viewBox="0 0 24 24">
+        <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
+      </symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24">
+        <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7" />
+      </symbol>
+      <symbol id="i-maximize" viewBox="0 0 24 24">
+        <path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5" />
+      </symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24">
+        <path d="m12 2 9 4v6c0 5-9 10-9 10S3 17 3 12V6Z" />
+        <path d="m8 12 3 3 5-6" />
+      </symbol>
+      <symbol id="i-menu" viewBox="0 0 24 24">
+        <path d="M4 6h16M4 12h16M4 18h16" />
+      </symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24">
+        <rect x="5" y="10" width="14" height="11" rx="2" />
+        <path d="M8 10V6a4 4 0 0 1 8 0v4M12 14v3" />
+      </symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24">
+        <path d="m9 18 6-6-6-6" />
+      </symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <ellipse cx="12" cy="12" rx="4" ry="9" />
+        <path d="M3 12h18" />
+      </symbol>
+    </svg>
 
-      <button id="themeBtn" type="button" aria-pressed="false">
-        Dark Mode
-      </button>
-    </header>
+    <a class="skip-link" href="#mainContent">Skip to main content</a>
 
-    <main class="container">
-      <section class="intro">
-        <h2>Breaking Communication Barriers</h2>
-        <p>Turn spoken words into readable text in real time.</p>
-      </section>
-
-      <section class="transcription-card">
-        <div class="card-header">
-          <h2>Live Transcription</h2>
-
-          <span id="status" class="success" role="status">
-            Ready to listen
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar">
+        <a href="#liveSection" class="brand">
+          <span class="brand-logo">
+            <svg><use href="#i-wave"></use></svg>
           </span>
+          <span class="brand-text">
+            <strong>SignBridge<span>.</span></strong>
+            <small>COMMUNICATION AI</small>
+          </span>
+        </a>
+
+        <div class="workspace-label">WORKSPACE</div>
+
+        <nav class="navigation" aria-label="Workspace navigation">
+          <a href="#liveSection" class="nav-link active">
+            <svg><use href="#i-mic"></use></svg>
+            Live Transcription
+          </a>
+
+          <a href="#aiSection" class="nav-link">
+            <svg><use href="#i-sparkles"></use></svg>
+            AI Insights
+            <span class="nav-tag">Soon</span>
+          </a>
+
+          <a href="#transcriptionCard" class="nav-link">
+            <svg><use href="#i-file"></use></svg>
+            Transcript
+          </a>
+
+          <a href="#accessibilitySection" class="nav-link">
+            <svg><use href="#i-access"></use></svg>
+            Accessibility
+          </a>
+        </nav>
+
+        <div class="sidebar-bottom">
+          <div class="mission-card">
+            <div class="mission-icon">
+              <svg><use href="#i-shield"></use></svg>
+            </div>
+            <h3>Accessible by design</h3>
+            <p>Connecting people. Breaking communication barriers.</p>
+          </div>
+
+          <div class="version">
+            <span class="version-dot"></span>
+            SignBridge v0.3
+          </div>
         </div>
+      </aside>
 
-        <div class="language-group">
-          <label for="language"> Recognition Language </label>
+      <div class="workspace">
+        <header class="topbar">
+          <div class="topbar-left">
+            <button
+              id="menuBtn"
+              class="icon-button mobile-menu"
+              aria-label="Toggle navigation"
+              aria-controls="sidebar"
+              aria-expanded="false"
+            >
+              <svg><use href="#i-menu"></use></svg>
+            </button>
 
-          <select id="language">
-            <option value="en-US">English (US)</option>
-            <option value="en-GB">English (UK)</option>
-            <option value="ar-EG">Arabic (Egypt)</option>
-            <option value="ar-SA">Arabic (Saudi Arabia)</option>
-          </select>
-        </div>
+            <div class="breadcrumb">
+              <span>Workspace</span>
+              <svg><use href="#i-arrow"></use></svg>
+              <strong id="pageName">Live Transcription</strong>
+            </div>
+          </div>
 
-        <label for="transcript"> Conversation Transcript </label>
+          <div class="topbar-actions">
+            <button
+              id="themeBtn"
+              class="icon-button"
+              aria-label="Dark mode"
+              aria-pressed="false"
+              title="Toggle dark mode"
+            >
+              <svg><use id="themeIcon" href="#i-moon"></use></svg>
+            </button>
 
-        <textarea
-          id="transcript"
-          placeholder="Your conversation will appear here..."
-          dir="auto"
-          readonly
-        ></textarea>
+            <div class="brand-avatar" aria-hidden="true">S</div>
+          </div>
+        </header>
 
-        <div class="button-group">
-          <button id="startBtn" class="btn primary">Start Listening</button>
+        <main class="main-content" id="mainContent">
+          <section class="page-heading" id="liveSection">
+            <div>
+              <div class="eyebrow">
+                <span class="eyebrow-dot"></span>
+                YOUR COMMUNICATION WORKSPACE
+              </div>
 
-          <button id="stopBtn" class="btn danger" disabled>
-            Stop Listening
-          </button>
+              <h1>Live Transcription</h1>
 
-          <button id="clearBtn" class="btn secondary" disabled>Clear</button>
+              <p>Make every conversation accessible, in real time.</p>
+            </div>
 
-          <button id="copyBtn" class="btn secondary" disabled>
-            Copy Transcript
-          </button>
-        </div>
+            <div id="status" class="status-pill success" role="status">
+              <span class="status-dot"></span>
+              <span id="statusText">Ready to listen</span>
+            </div>
+          </section>
 
-        <p id="message" role="status"></p>
-      </section>
-    </main>
+          <section class="control-panel panel" aria-label="Recording controls">
+            <div class="language-group">
+              <label for="language">Recognition language</label>
 
-    <footer>
-      <p>SignBridge | Making communication more accessible.</p>
-    </footer>
+              <div class="select-wrapper">
+                <svg><use href="#i-globe"></use></svg>
+                <select id="language">
+                  <option value="en-US">English (US)</option>
+                  <option value="en-GB">English (UK)</option>
+                  <option value="ar-EG">Arabic (Egypt)</option>
+                  <option value="ar-SA">Arabic (Saudi Arabia)</option>
+                </select>
+              </div>
+            </div>
 
-    <script src="script.js"></script>
+            <div class="recording-actions">
+              <button id="startBtn" class="btn primary">
+                <svg><use href="#i-mic"></use></svg>
+                Start Listening
+              </button>
+
+              <button id="stopBtn" class="btn danger" disabled>
+                <svg><use href="#i-stop"></use></svg>
+                Stop
+              </button>
+            </div>
+
+            <div class="audio-monitor">
+              <div id="waveform" class="waveform" aria-hidden="true">
+                <span style="--h: 9px; --d: 0s"></span>
+                <span style="--h: 18px; --d: 0.1s"></span>
+                <span style="--h: 30px; --d: 0.2s"></span>
+                <span style="--h: 15px; --d: 0.3s"></span>
+                <span style="--h: 38px; --d: 0.4s"></span>
+                <span style="--h: 24px; --d: 0.2s"></span>
+                <span style="--h: 12px; --d: 0.1s"></span>
+                <span style="--h: 32px; --d: 0.3s"></span>
+                <span style="--h: 19px; --d: 0.4s"></span>
+                <span style="--h: 10px; --d: 0.2s"></span>
+                <span style="--h: 26px; --d: 0.1s"></span>
+                <span style="--h: 14px; --d: 0s"></span>
+              </div>
+
+              <span id="recordingTime">00:00</span>
+            </div>
+          </section>
+
+          <div class="dashboard-grid">
+            <section class="panel transcript-panel" id="transcriptionCard">
+              <div class="panel-heading">
+                <div class="heading-group">
+                  <div class="section-icon teal-icon">
+                    <svg><use href="#i-file"></use></svg>
+                  </div>
+
+                  <div>
+                    <h2>Conversation transcript</h2>
+                    <p>Real-time speech-to-text</p>
+                  </div>
+                </div>
+
+                <button
+                  id="fullscreenBtn"
+                  class="icon-button"
+                  aria-label="Enter full screen"
+                  title="Full screen"
+                >
+                  <svg><use href="#i-maximize"></use></svg>
+                </button>
+              </div>
+
+              <div class="transcript-toolbar" id="accessibilitySection">
+                <div class="font-controls">
+                  <button
+                    id="decreaseFont"
+                    class="small-button"
+                    aria-label="Decrease transcript font size"
+                  >
+                    A−
+                  </button>
+
+                  <span id="fontSize" role="status">20px</span>
+
+                  <button
+                    id="increaseFont"
+                    class="small-button"
+                    aria-label="Increase transcript font size"
+                  >
+                    A+
+                  </button>
+                </div>
+
+                <button id="editBtn" class="small-button edit-button" disabled>
+                  <svg><use href="#i-edit"></use></svg>
+                  <span id="editText">Edit transcript</span>
+                </button>
+              </div>
+
+              <div class="transcript-surface">
+                <label for="transcript" class="sr-only">
+                  Conversation transcript
+                </label>
+
+                <textarea
+                  id="transcript"
+                  placeholder="Your conversation starts here. Select a language and press Start Listening to begin."
+                  dir="auto"
+                  aria-describedby="wordCount"
+                  readonly
+                ></textarea>
+
+                <div class="transcript-meta">
+                  <span id="wordCount">0 words</span>
+                  <span>Live transcript</span>
+                </div>
+              </div>
+
+              <div class="transcript-actions">
+                <button id="copyBtn" class="btn secondary" disabled>
+                  <svg><use href="#i-copy"></use></svg>
+                  Copy
+                </button>
+
+                <button id="downloadBtn" class="btn secondary" disabled>
+                  <svg><use href="#i-download"></use></svg>
+                  Download TXT
+                </button>
+
+                <button id="clearBtn" class="btn clear-button" disabled>
+                  <svg><use href="#i-trash"></use></svg>
+                  Clear
+                </button>
+              </div>
+
+              <p id="message" role="status"></p>
+            </section>
+
+            <section class="panel ai-panel" id="aiSection">
+              <div class="panel-heading">
+                <div class="heading-group">
+                  <div class="section-icon blue-icon">
+                    <svg><use href="#i-sparkles"></use></svg>
+                  </div>
+
+                  <div>
+                    <h2>AI Insights</h2>
+                    <p>Intelligent conversation tools</p>
+                  </div>
+                </div>
+
+                <span class="coming-soon">Soon</span>
+              </div>
+
+              <div class="ai-feature">
+                <h3>
+                  <svg><use href="#i-file"></use></svg>
+                  Conversation summary
+                </h3>
+
+                <div class="ai-placeholder">
+                  <div class="ai-empty-icon">
+                    <svg><use href="#i-sparkles"></use></svg>
+                  </div>
+                  <p>Understand more, read less.</p>
+                  <span
+                    >Get a concise summary of your conversation with AI.</span
+                  >
+                </div>
+              </div>
+
+              <div class="ai-feature">
+                <h3>
+                  <svg><use href="#i-file"></use></svg>
+                  Key points
+                </h3>
+
+                <div class="skeleton-list" aria-hidden="true">
+                  <div><span></span><i></i></div>
+                  <div><span></span><i></i></div>
+                  <div><span></span><i></i></div>
+                </div>
+              </div>
+
+              <button class="btn ai-button" disabled>
+                <svg><use href="#i-lock"></use></svg>
+                Generate Insights
+              </button>
+
+              <p class="ai-note">
+                AI integration is coming in a future update.
+              </p>
+            </section>
+          </div>
+
+          <section class="privacy-panel">
+            <div class="privacy-icon">
+              <svg><use href="#i-shield"></use></svg>
+            </div>
+
+            <div>
+              <h3>Your privacy matters</h3>
+              <p>
+                Microphone access requires permission. Your browser may process
+                speech through an online service. Only transcribe conversations
+                with participants' consent.
+              </p>
+            </div>
+          </section>
+
+          <footer class="footer">
+            <span>© 2026 SignBridge</span>
+            <span>Designed for accessible communication.</span>
+          </footer>
+        </main>
+      </div>
+    </div>
   </body>
 </html>
