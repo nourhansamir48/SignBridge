@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SignBridge | Communication Assistant</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+
+  <body>
+    <header class="header">
+      <h1>SignBridge</h1>
+      <p>AI-Powered Communication Assistant</p>
+
+      <button id="themeBtn" type="button" aria-pressed="false">
+        Dark Mode
+      </button>
+    </header>
+
+    <main class="container">
+      <section class="intro">
+        <h2>Breaking Communication Barriers</h2>
+        <p>Turn spoken words into readable text in real time.</p>
+      </section>
+
+      <section class="transcription-card">
+        <div class="card-header">
+          <h2>Live Transcription</h2>
+
+          <span id="status" class="success" role="status">
+            Ready to listen
+          </span>
+        </div>
+
+        <div class="language-group">
+          <label for="language"> Recognition Language </label>
+
+          <select id="language">
+            <option value="en-US">English (US)</option>
+            <option value="en-GB">English (UK)</option>
+            <option value="ar-EG">Arabic (Egypt)</option>
+            <option value="ar-SA">Arabic (Saudi Arabia)</option>
+          </select>
+        </div>
+
+        <label for="transcript"> Conversation Transcript </label>
+
+        <textarea
+          id="transcript"
+          placeholder="Your conversation will appear here..."
+          dir="auto"
+          readonly
+        ></textarea>
+
+        <div class="button-group">
+          <button id="startBtn" class="btn primary">Start Listening</button>
+
+          <button id="stopBtn" class="btn danger" disabled>
+            Stop Listening
+          </button>
+
+          <button id="clearBtn" class="btn secondary" disabled>Clear</button>
+
+          <button id="copyBtn" class="btn secondary" disabled>
+            Copy Transcript
+          </button>
+        </div>
+
+        <p id="message" role="status"></p>
+      </section>
+    </main>
+
+    <footer>
+      <p>SignBridge | Making communication more accessible.</p>
+    </footer>
+
+    <script src="script.js"></script>
+  </body>
+</html>
