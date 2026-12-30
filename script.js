@@ -8,6 +8,8 @@ const editBtn = document.getElementById("editBtn");
 const editText = document.getElementById("editText");
 const downloadBtn = document.getElementById("downloadBtn");
 const fullscreenBtn = document.getElementById("fullscreenBtn");
+const fullscreenStopBtn = document.getElementById("fullscreenStopBtn");
+const fullscreenStatus = document.getElementById("fullscreenStatus");
 const increaseFont = document.getElementById("increaseFont");
 const decreaseFont = document.getElementById("decreaseFont");
 const fontSize = document.getElementById("fontSize");
@@ -26,6 +28,7 @@ const pageName = document.getElementById("pageName");
 const navLinks = document.querySelectorAll(".nav-link");
 
 const generateBtn = document.getElementById("generateBtn");
+const cancelInsightsBtn = document.getElementById("cancelInsightsBtn");
 const generateText = document.getElementById("generateText");
 const aiSpinner = document.getElementById("aiSpinner");
 const aiSummary = document.getElementById("aiSummary");
@@ -57,6 +60,8 @@ let analyzedLanguage = null;
 let consentTranscript = null;
 let consentLanguage = null;
 let finalizedResultCount = 0;
+let activeAIController = null;
+let aiCancelRequested = false;
 
 const SpeechRecognition =
   window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -96,7 +101,11 @@ function toggleTheme() {
 }
 
 function updateFontSize() {
-  transcript.style.fontSize = currentFontSize + "px";
+  for (let n = 16; n <= 40; n += 2) {
+    transcript.classList.remove("font-" + n);
+  }
+
+  transcript.classList.add("font-" + currentFontSize);
 
   fontSize.textContent = currentFontSize + "px";
 
@@ -109,6 +118,7 @@ function updateFontSize() {
 
 function updateStatus(text, type, listening = false) {
   statusText.textContent = text;
+  fullscreenStatus.textContent = text;
 
   statusElement.className =
     "status-pill " + type + (listening ? " listening" : "");
@@ -177,22 +187,29 @@ function updateAIButtons() {
     isGenerating ||
     !aiConsent.checked;
 
+  if (analyzedTranscript !== null && !areAIResultsCurrent() && !isGenerating) {
+    clearAIResultFields();
+    resetAIConsent();
+
+    generateBtn.disabled = true;
+
+    showAIMessage(
+      "The transcript or language changed. Previous insights were cleared. Generate new insights when ready.",
+      "warning",
+    );
+  }
+
   const validResults = hasAIResults() && areAIResultsCurrent();
 
   copyInsightsBtn.disabled = !validResults || isGenerating;
 
   downloadInsightsBtn.disabled = !validResults || isGenerating;
 
-  aiSummary.readOnly = isGenerating || !validResults;
+  aiSummary.readOnly = isGenerating || !areAIResultsCurrent();
 
-  aiKeyPoints.readOnly = isGenerating || !validResults;
+  aiKeyPoints.readOnly = isGenerating || !areAIResultsCurrent();
 
-  if (analyzedTranscript !== null && !areAIResultsCurrent() && !isGenerating) {
-    showAIMessage(
-      "The transcript or language has changed. Generate new insights to update the results.",
-      "warning",
-    );
-  } else if (text.length > 20000 && !isGenerating) {
+  if (text.length > 20000 && !isGenerating) {
     showAIMessage(
       "The transcript exceeds the maximum length of 20,000 characters.",
       "warning",
@@ -208,6 +225,7 @@ function updateButtons() {
   startBtn.disabled = busy || !recognition || isEditing || isGenerating;
 
   stopBtn.disabled = !busy || isStopping;
+  fullscreenStopBtn.disabled = stopBtn.disabled;
 
   language.disabled = busy || isGenerating;
 
@@ -217,7 +235,11 @@ function updateButtons() {
 
   downloadBtn.disabled = isEmpty;
 
-  editBtn.disabled = busy || isGenerating || (isEmpty && !isEditing);
+  editBtn.disabled = busy || isGenerating;
+
+  if (!isEditing) {
+    editText.textContent = isEmpty ? "Type transcript" : "Edit transcript";
+  }
 
   updateWordCount();
   updateAIButtons();
@@ -288,7 +310,7 @@ function initializeRecognition() {
     updateStatus("Unsupported browser", "error");
 
     showMessage(
-      "Speech recognition is not supported by this browser. Please try Google Chrome.",
+      "Speech recognition is not supported by this browser. Try Google Chrome or type your transcript manually.",
       "error",
     );
 
@@ -332,6 +354,10 @@ function initializeRecognition() {
   };
 
   recognition.onresult = function (event) {
+    if (!isListening && !isStopping) {
+      return;
+    }
+
     let interimTranscript = "";
 
     restartAttempts = 0;
@@ -542,7 +568,7 @@ function stopListening() {
   updateButtons();
 }
 
-function resetAIResults() {
+function clearAIResultFields() {
   analyzedTranscript = null;
   analyzedLanguage = null;
 
@@ -556,7 +582,10 @@ function resetAIResults() {
   keyPointsEmpty.hidden = false;
 
   aiResultActions.hidden = true;
+}
 
+function resetAIResults() {
+  clearAIResultFields();
   resetAIConsent();
 
   showAIMessage("");
@@ -600,12 +629,9 @@ async function copyText(text) {
 
   temporaryText.value = text;
 
-  temporaryText.style.position = "fixed";
-  temporaryText.style.left = "-9999px";
-  temporaryText.style.top = "0";
-  temporaryText.style.opacity = "0";
+  temporaryText.className = "clipboard-helper";
 
-  document.body.appendChild(temporaryText);
+  (document.fullscreenElement || document.body).appendChild(temporaryText);
 
   temporaryText.focus();
   temporaryText.select();
@@ -691,7 +717,7 @@ function downloadText(text, filename) {
   link.href = url;
   link.download = filename;
 
-  document.body.appendChild(link);
+  (document.fullscreenElement || document.body).appendChild(link);
 
   link.click();
   link.remove();
@@ -815,6 +841,8 @@ function setAILoading(loading) {
   isGenerating = loading;
 
   aiSpinner.hidden = !loading;
+  cancelInsightsBtn.hidden = !loading;
+  cancelInsightsBtn.disabled = false;
 
   generateText.textContent = loading
     ? "Generating insights..."
@@ -881,9 +909,12 @@ async function generateInsights() {
 
   const controller = new AbortController();
 
+  activeAIController = controller;
+  aiCancelRequested = false;
+
   const timeout = setTimeout(function () {
     controller.abort();
-  }, 90000);
+  }, 75000);
 
   try {
     const response = await fetch("/api/insights", {
@@ -896,8 +927,11 @@ async function generateInsights() {
       body: JSON.stringify({
         transcript: text,
         language: selectedLanguage,
+        consent: true,
       }),
 
+      cache: "no-store",
+      credentials: "same-origin",
       signal: controller.signal,
     });
 
@@ -918,12 +952,18 @@ async function generateInsights() {
     if (
       typeof data.summary !== "string" ||
       !data.summary.trim() ||
+      data.summary.length > 6000 ||
       !Array.isArray(data.keyPoints) ||
+      data.keyPoints.length > 7 ||
       !data.keyPoints.every(function (point) {
-        return typeof point === "string" && Boolean(point.trim());
+        return typeof point === "string" && Boolean(point.trim()) && point.length <= 1000;
       })
     ) {
       throw new Error("Invalid AI response. Please try again.");
+    }
+
+    if (controller.signal.aborted) {
+      throw new DOMException("Request interrupted", "AbortError");
     }
 
     if (
@@ -946,7 +986,9 @@ async function generateInsights() {
       "success",
     );
   } catch (error) {
-    if (error.name === "AbortError" || error.name === "TimeoutError") {
+    if (aiCancelRequested) {
+      showAIMessage("Request cancelled. You can generate insights again.", "warning");
+    } else if (error.name === "AbortError" || error.name === "TimeoutError") {
       showAIMessage("The request timed out. Please try again.", "error");
     } else if (error instanceof TypeError) {
       showAIMessage(
@@ -958,11 +1000,23 @@ async function generateInsights() {
     }
   } finally {
     clearTimeout(timeout);
+    activeAIController = null;
+    aiCancelRequested = false;
 
     resetAIConsent();
 
     setAILoading(false);
   }
+}
+
+function cancelInsights() {
+  if (!activeAIController || !isGenerating) {
+    return;
+  }
+
+  aiCancelRequested = true;
+  cancelInsightsBtn.disabled = true;
+  activeAIController.abort();
 }
 
 function getInsightsText() {
@@ -1028,7 +1082,7 @@ function initializePreferences() {
 
   const savedFontSize = Number(getPreference("fontSize"));
 
-  if (savedFontSize >= 16 && savedFontSize <= 40) {
+  if (Number.isInteger(savedFontSize) && savedFontSize % 2 === 0 && savedFontSize >= 16 && savedFontSize <= 40) {
     currentFontSize = savedFontSize;
   }
 
@@ -1116,6 +1170,7 @@ themeBtn.addEventListener("click", toggleTheme);
 startBtn.addEventListener("click", startListening);
 
 stopBtn.addEventListener("click", stopListening);
+fullscreenStopBtn.addEventListener("click", stopListening);
 
 clearBtn.addEventListener("click", clearTranscript);
 
@@ -1130,10 +1185,47 @@ fullscreenBtn.addEventListener("click", toggleFullscreen);
 menuBtn.addEventListener("click", toggleSidebar);
 
 generateBtn.addEventListener("click", generateInsights);
+cancelInsightsBtn.addEventListener("click", cancelInsights);
 
 copyInsightsBtn.addEventListener("click", copyInsights);
 
 downloadInsightsBtn.addEventListener("click", downloadInsights);
+
+window.addEventListener("pagehide", function () {
+  shouldListen = false;
+  isListening = false;
+  isStopping = false;
+  isEditing = false;
+
+  clearTimeout(restartTimer);
+  stopTimer();
+
+  if (recognition) {
+    try {
+      recognition.abort();
+    } catch (error) {
+      console.warn("Recognition could not be interrupted.");
+    }
+  }
+
+  if (activeAIController) {
+    aiCancelRequested = true;
+    activeAIController.abort();
+  }
+
+  finalTranscript = "";
+  transcript.value = "";
+  transcript.readOnly = true;
+  recordingTime.textContent = "00:00";
+  clearAIResultFields();
+  resetAIConsent();
+});
+
+window.addEventListener("pageshow", function (event) {
+  if (event.persisted) {
+    window.location.reload();
+  }
+});
 
 initializePreferences();
 

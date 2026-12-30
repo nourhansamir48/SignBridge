@@ -155,7 +155,7 @@
 
           <div class="version">
             <span class="version-dot"></span>
-            SignBridge v0.4
+            SignBridge v0.5
           </div>
         </div>
       </aside>
@@ -257,18 +257,18 @@
 
             <div class="audio-monitor">
               <div id="waveform" class="waveform" aria-hidden="true">
-                <span style="--h: 9px; --d: 0s"></span>
-                <span style="--h: 18px; --d: 0.1s"></span>
-                <span style="--h: 30px; --d: 0.2s"></span>
-                <span style="--h: 15px; --d: 0.3s"></span>
-                <span style="--h: 38px; --d: 0.4s"></span>
-                <span style="--h: 24px; --d: 0.2s"></span>
-                <span style="--h: 12px; --d: 0.1s"></span>
-                <span style="--h: 32px; --d: 0.3s"></span>
-                <span style="--h: 19px; --d: 0.4s"></span>
-                <span style="--h: 10px; --d: 0.2s"></span>
-                <span style="--h: 26px; --d: 0.1s"></span>
-                <span style="--h: 14px; --d: 0s"></span>
+                <span></span>
+                <span></span>
+                <span></span>
+                <span></span>
+                <span></span>
+                <span></span>
+                <span></span>
+                <span></span>
+                <span></span>
+                <span></span>
+                <span></span>
+                <span></span>
               </div>
 
               <span
@@ -311,6 +311,14 @@
                 </button>
               </div>
 
+              <div class="fullscreen-controls">
+                <span id="fullscreenStatus" role="status">Ready to listen</span>
+                <button id="fullscreenStopBtn" class="btn danger" type="button" disabled>
+                  <svg><use href="#i-stop"></use></svg>
+                  Stop Listening
+                </button>
+              </div>
+
               <div class="transcript-toolbar" id="accessibilitySection">
                 <div class="font-controls">
                   <button
@@ -344,7 +352,7 @@
                     <use href="#i-edit"></use>
                   </svg>
 
-                  <span id="editText"> Edit transcript </span>
+                  <span id="editText"> Type transcript </span>
                 </button>
               </div>
 
@@ -355,7 +363,7 @@
 
                 <textarea
                   id="transcript"
-                  placeholder="Your conversation starts here. Select a language and press Start Listening to begin."
+                  placeholder="Start listening or type a conversation to begin."
                   dir="auto"
                   aria-describedby="wordCount"
                   readonly
@@ -507,8 +515,7 @@
                 <input type="checkbox" id="aiConsent" />
 
                 <label for="aiConsent">
-                  I agree to send this transcript to Google Gemini for AI
-                  processing.
+                  I agree to send this transcript to Google Gemini for AI processing.
                 </label>
               </div>
 
@@ -530,6 +537,11 @@
                   aria-hidden="true"
                   hidden
                 ></span>
+              </button>
+
+              <button id="cancelInsightsBtn" class="btn secondary cancel-button" type="button" hidden>
+                <svg><use href="#i-stop"></use></svg>
+                Cancel request
               </button>
 
               <div id="aiResultActions" class="ai-result-actions" hidden>
@@ -585,7 +597,7 @@
                 speech through an online service. AI insights require your
                 explicit consent before sending your transcript to Google
                 Gemini. Only transcribe conversations with participants'
-                consent.
+                consent. Transcripts and AI results are not saved by SignBridge after you leave this page. Google may process or retain submitted text under its own policies.
               </p>
             </div>
           </section>
