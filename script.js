@@ -25,6 +25,20 @@ const sidebar = document.getElementById("sidebar");
 const pageName = document.getElementById("pageName");
 const navLinks = document.querySelectorAll(".nav-link");
 
+const generateBtn = document.getElementById("generateBtn");
+const generateText = document.getElementById("generateText");
+const aiSpinner = document.getElementById("aiSpinner");
+const aiSummary = document.getElementById("aiSummary");
+const aiKeyPoints = document.getElementById("aiKeyPoints");
+const aiEmptyState = document.getElementById("aiEmptyState");
+const keyPointsEmpty = document.getElementById("keyPointsEmpty");
+const aiResultActions = document.getElementById("aiResultActions");
+const copyInsightsBtn = document.getElementById("copyInsightsBtn");
+const downloadInsightsBtn = document.getElementById("downloadInsightsBtn");
+const aiConsent = document.getElementById("aiConsent");
+const aiMessage = document.getElementById("aiMessage");
+const aiSection = document.getElementById("aiSection");
+
 let recognition = null;
 let isListening = false;
 let shouldListen = false;
@@ -37,6 +51,12 @@ let restartTimer = null;
 let restartAttempts = 0;
 let recordingStartedAt = null;
 let timerInterval = null;
+let isGenerating = false;
+let analyzedTranscript = null;
+let analyzedLanguage = null;
+let consentTranscript = null;
+let consentLanguage = null;
+let finalizedResultCount = 0;
 
 const SpeechRecognition =
   window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -81,6 +101,7 @@ function updateFontSize() {
   fontSize.textContent = currentFontSize + "px";
 
   increaseFont.disabled = currentFontSize >= 40;
+
   decreaseFont.disabled = currentFontSize <= 16;
 
   savePreference("fontSize", currentFontSize);
@@ -100,6 +121,11 @@ function showMessage(text, type = "") {
   message.className = type;
 }
 
+function showAIMessage(text, type = "") {
+  aiMessage.textContent = text;
+  aiMessage.className = type;
+}
+
 function updateWordCount() {
   const text = transcript.value.trim();
 
@@ -108,27 +134,100 @@ function updateWordCount() {
   wordCount.textContent = count + (count === 1 ? " word" : " words");
 }
 
+function resetAIConsent() {
+  aiConsent.checked = false;
+  consentTranscript = null;
+  consentLanguage = null;
+}
+
+function hasAIResults() {
+  return (
+    !aiSummary.hidden &&
+    Boolean(aiSummary.value.trim() || aiKeyPoints.value.trim())
+  );
+}
+
+function areAIResultsCurrent() {
+  return (
+    analyzedTranscript !== null &&
+    transcript.value.trim() === analyzedTranscript &&
+    language.value === analyzedLanguage
+  );
+}
+
+function updateAIButtons() {
+  const text = transcript.value.trim();
+
+  const busy = isListening || shouldListen || isStopping || isEditing;
+
+  if (
+    aiConsent.checked &&
+    (text !== consentTranscript || language.value !== consentLanguage)
+  ) {
+    resetAIConsent();
+  }
+
+  aiConsent.disabled =
+    busy || isGenerating || text.length < 20 || text.length > 20000;
+
+  generateBtn.disabled =
+    text.length < 20 ||
+    text.length > 20000 ||
+    busy ||
+    isGenerating ||
+    !aiConsent.checked;
+
+  const validResults = hasAIResults() && areAIResultsCurrent();
+
+  copyInsightsBtn.disabled = !validResults || isGenerating;
+
+  downloadInsightsBtn.disabled = !validResults || isGenerating;
+
+  aiSummary.readOnly = isGenerating || !validResults;
+
+  aiKeyPoints.readOnly = isGenerating || !validResults;
+
+  if (analyzedTranscript !== null && !areAIResultsCurrent() && !isGenerating) {
+    showAIMessage(
+      "The transcript or language has changed. Generate new insights to update the results.",
+      "warning",
+    );
+  } else if (text.length > 20000 && !isGenerating) {
+    showAIMessage(
+      "The transcript exceeds the maximum length of 20,000 characters.",
+      "warning",
+    );
+  }
+}
+
 function updateButtons() {
   const busy = isListening || shouldListen || isStopping;
+
   const isEmpty = transcript.value.trim() === "";
 
-  startBtn.disabled = busy || !recognition || isEditing;
+  startBtn.disabled = busy || !recognition || isEditing || isGenerating;
 
   stopBtn.disabled = !busy || isStopping;
 
-  language.disabled = busy;
+  language.disabled = busy || isGenerating;
 
-  clearBtn.disabled = isEmpty || busy || isEditing;
+  clearBtn.disabled = isEmpty || busy || isEditing || isGenerating;
 
   copyBtn.disabled = isEmpty;
+
   downloadBtn.disabled = isEmpty;
 
-  editBtn.disabled = busy || (isEmpty && !isEditing);
+  editBtn.disabled = busy || isGenerating || (isEmpty && !isEditing);
 
   updateWordCount();
+  updateAIButtons();
 }
 
 function renderTranscript(text) {
+  if (transcript.value !== text) {
+    resetAIConsent();
+  }
+
   transcript.value = text;
 
   transcript.scrollTop = transcript.scrollHeight;
@@ -143,11 +242,24 @@ function updateRecordingTime() {
 
   const elapsed = Math.floor((Date.now() - recordingStartedAt) / 1000);
 
-  const minutes = Math.floor(elapsed / 60);
+  const hours = Math.floor(elapsed / 3600);
+
+  const minutes = Math.floor((elapsed % 3600) / 60);
+
   const seconds = elapsed % 60;
 
+  const formattedMinutes = String(minutes).padStart(2, "0");
+
+  const formattedSeconds = String(seconds).padStart(2, "0");
+
   recordingTime.textContent =
-    String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0");
+    hours > 0
+      ? String(hours).padStart(2, "0") +
+        ":" +
+        formattedMinutes +
+        ":" +
+        formattedSeconds
+      : formattedMinutes + ":" + formattedSeconds;
 }
 
 function startTimer() {
@@ -171,7 +283,18 @@ function stopTimer() {
   recordingStartedAt = null;
 }
 
-if (SpeechRecognition) {
+function initializeRecognition() {
+  if (!SpeechRecognition) {
+    updateStatus("Unsupported browser", "error");
+
+    showMessage(
+      "Speech recognition is not supported by this browser. Please try Google Chrome.",
+      "error",
+    );
+
+    return;
+  }
+
   recognition = new SpeechRecognition();
 
   recognition.continuous = true;
@@ -187,7 +310,14 @@ if (SpeechRecognition) {
       try {
         recognition.stop();
       } catch (error) {
-        showMessage(error.message, "error");
+        try {
+          recognition.abort();
+        } catch (abortError) {
+          isListening = false;
+          isStopping = false;
+
+          showMessage(abortError.message, "error");
+        }
       }
 
       updateButtons();
@@ -206,15 +336,23 @@ if (SpeechRecognition) {
 
     restartAttempts = 0;
 
-    for (let i = event.resultIndex; i < event.results.length; i++) {
-      const text = event.results[i][0].transcript;
+    for (let i = finalizedResultCount; i < event.results.length; i++) {
+      const result = event.results[i];
 
-      if (event.results[i].isFinal) {
-        finalTranscript += text.trim() + " ";
+      if (!result.isFinal) {
+        break;
       }
+
+      const text = result[0].transcript.trim();
+
+      if (text) {
+        finalTranscript += text + " ";
+      }
+
+      finalizedResultCount = i + 1;
     }
 
-    for (let i = 0; i < event.results.length; i++) {
+    for (let i = finalizedResultCount; i < event.results.length; i++) {
       if (!event.results[i].isFinal) {
         interimTranscript += event.results[i][0].transcript;
       }
@@ -305,13 +443,6 @@ if (SpeechRecognition) {
 
     updateButtons();
   };
-} else {
-  updateStatus("Unsupported browser", "error");
-
-  showMessage(
-    "Speech recognition is not supported by this browser. Please try Google Chrome.",
-    "error",
-  );
 }
 
 function beginRecognition() {
@@ -320,6 +451,8 @@ function beginRecognition() {
   }
 
   recognition.lang = language.value;
+
+  finalizedResultCount = 0;
 
   try {
     recognition.start();
@@ -343,7 +476,14 @@ function beginRecognition() {
 }
 
 function startListening() {
-  if (!recognition || isListening || shouldListen || isEditing || isStopping) {
+  if (
+    !recognition ||
+    isListening ||
+    shouldListen ||
+    isEditing ||
+    isStopping ||
+    isGenerating
+  ) {
     return;
   }
 
@@ -356,6 +496,9 @@ function startListening() {
   shouldListen = true;
   recognitionError = false;
   restartAttempts = 0;
+  finalizedResultCount = 0;
+
+  resetAIConsent();
 
   recordingTime.textContent = "00:00";
 
@@ -379,13 +522,14 @@ function stopListening() {
 
       updateStatus("Stopping...", "warning");
     } catch (error) {
-      isStopping = false;
-
-      showMessage(error.message, "error");
-
       try {
         recognition.abort();
       } catch (abortError) {
+        isListening = false;
+        isStopping = false;
+
+        updateStatus("Recognition error", "error");
+
         showMessage(abortError.message, "error");
       }
     }
@@ -398,18 +542,89 @@ function stopListening() {
   updateButtons();
 }
 
+function resetAIResults() {
+  analyzedTranscript = null;
+  analyzedLanguage = null;
+
+  aiSummary.value = "";
+  aiKeyPoints.value = "";
+
+  aiSummary.hidden = true;
+  aiKeyPoints.hidden = true;
+
+  aiEmptyState.hidden = false;
+  keyPointsEmpty.hidden = false;
+
+  aiResultActions.hidden = true;
+
+  resetAIConsent();
+
+  showAIMessage("");
+
+  updateAIButtons();
+}
+
 function clearTranscript() {
-  if (isListening || shouldListen || isEditing || isStopping) {
+  if (isListening || shouldListen || isEditing || isStopping || isGenerating) {
     return;
   }
 
   finalTranscript = "";
+
+  resetAIResults();
 
   renderTranscript("");
 
   recordingTime.textContent = "00:00";
 
   showMessage("Transcript cleared successfully.", "success");
+}
+
+async function copyText(text) {
+  if (!text.trim()) {
+    throw new Error("There is no text to copy.");
+  }
+
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return;
+    } catch (error) {
+      console.warn("Clipboard API unavailable.");
+    }
+  }
+
+  const temporaryText = document.createElement("textarea");
+
+  const previousFocus = document.activeElement;
+
+  temporaryText.value = text;
+
+  temporaryText.style.position = "fixed";
+  temporaryText.style.left = "-9999px";
+  temporaryText.style.top = "0";
+  temporaryText.style.opacity = "0";
+
+  document.body.appendChild(temporaryText);
+
+  temporaryText.focus();
+  temporaryText.select();
+
+  let copied = false;
+
+  try {
+    copied = document.execCommand("copy");
+  } finally {
+    temporaryText.remove();
+
+    if (previousFocus) {
+      previousFocus.focus();
+    }
+  }
+
+  if (!copied) {
+    throw new Error("Unable to copy text.");
+  }
 }
 
 async function copyTranscript() {
@@ -420,7 +635,7 @@ async function copyTranscript() {
   }
 
   try {
-    await navigator.clipboard.writeText(text);
+    await copyText(text);
 
     showMessage("Transcript copied to clipboard.", "success");
   } catch (error) {
@@ -432,7 +647,7 @@ async function copyTranscript() {
 }
 
 function toggleEditing() {
-  if (isListening || shouldListen || isStopping) {
+  if (isListening || shouldListen || isStopping || isGenerating) {
     return;
   }
 
@@ -441,6 +656,10 @@ function toggleEditing() {
   transcript.readOnly = !isEditing;
 
   editText.textContent = isEditing ? "Save changes" : "Edit transcript";
+
+  editBtn.setAttribute("aria-pressed", String(isEditing));
+
+  resetAIConsent();
 
   if (isEditing) {
     transcript.focus();
@@ -460,6 +679,40 @@ function toggleEditing() {
   updateButtons();
 }
 
+function downloadText(text, filename) {
+  const blob = new Blob(["\uFEFF", text], {
+    type: "text/plain;charset=utf-8",
+  });
+
+  const url = URL.createObjectURL(blob);
+
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = filename;
+
+  document.body.appendChild(link);
+
+  link.click();
+  link.remove();
+
+  setTimeout(function () {
+    URL.revokeObjectURL(url);
+  }, 1000);
+}
+
+function getCurrentDate() {
+  const now = new Date();
+
+  const year = now.getFullYear();
+
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+
+  const day = String(now.getDate()).padStart(2, "0");
+
+  return year + "-" + month + "-" + day;
+}
+
 function downloadTranscript() {
   const text = transcript.value.trim();
 
@@ -467,28 +720,13 @@ function downloadTranscript() {
     return;
   }
 
-  const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+  try {
+    downloadText(text, "SignBridge-" + getCurrentDate() + ".txt");
 
-  const url = URL.createObjectURL(blob);
-
-  const link = document.createElement("a");
-
-  const date = new Date().toISOString().slice(0, 10);
-
-  link.href = url;
-  link.download = "SignBridge-" + date + ".txt";
-
-  document.body.appendChild(link);
-
-  link.click();
-
-  link.remove();
-
-  setTimeout(function () {
-    URL.revokeObjectURL(url);
-  }, 1000);
-
-  showMessage("Transcript download requested.", "success");
+    showMessage("Transcript download requested.", "success");
+  } catch (error) {
+    showMessage("Unable to download the transcript.", "error");
+  }
 }
 
 async function toggleFullscreen() {
@@ -515,52 +753,298 @@ function toggleSidebar() {
   setSidebar(!sidebar.classList.contains("open"));
 }
 
-navLinks.forEach(function (link) {
-  link.addEventListener("click", function () {
-    navLinks.forEach(function (item) {
-      item.classList.remove("active");
-      item.removeAttribute("aria-current");
+function initializeNavigation() {
+  navLinks.forEach(function (link) {
+    link.addEventListener("click", function () {
+      navLinks.forEach(function (item) {
+        item.classList.remove("active");
+
+        item.removeAttribute("aria-current");
+      });
+
+      link.classList.add("active");
+
+      link.setAttribute("aria-current", "location");
+
+      const label = Array.from(link.childNodes)
+        .filter(function (node) {
+          return node.nodeType === Node.TEXT_NODE;
+        })
+        .map(function (node) {
+          return node.textContent.trim();
+        })
+        .filter(Boolean)
+        .join(" ");
+
+      pageName.textContent = label || "Workspace";
+
+      setSidebar(false);
+    });
+  });
+
+  document.addEventListener("click", function (event) {
+    if (
+      sidebar.classList.contains("open") &&
+      !sidebar.contains(event.target) &&
+      !menuBtn.contains(event.target)
+    ) {
+      setSidebar(false);
+    }
+  });
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && sidebar.classList.contains("open")) {
+      setSidebar(false);
+
+      menuBtn.focus();
+    }
+  });
+
+  window.addEventListener("resize", function () {
+    if (window.innerWidth > 760) {
+      setSidebar(false);
+    }
+  });
+
+  if (navLinks.length > 0) {
+    navLinks[0].setAttribute("aria-current", "location");
+  }
+}
+
+function setAILoading(loading) {
+  isGenerating = loading;
+
+  aiSpinner.hidden = !loading;
+
+  generateText.textContent = loading
+    ? "Generating insights..."
+    : "Generate Insights";
+
+  aiSection.setAttribute("aria-busy", String(loading));
+
+  updateButtons();
+}
+
+function displayAIResults(data) {
+  aiEmptyState.hidden = true;
+  keyPointsEmpty.hidden = true;
+
+  aiSummary.hidden = false;
+  aiKeyPoints.hidden = false;
+
+  aiResultActions.hidden = false;
+
+  aiSummary.value = data.summary.trim();
+
+  aiKeyPoints.value = data.keyPoints
+    .map(function (point) {
+      return "• " + point.trim();
+    })
+    .join("\n\n");
+
+  updateAIButtons();
+}
+
+async function generateInsights() {
+  const text = transcript.value.trim();
+
+  const selectedLanguage = language.value;
+
+  if (
+    generateBtn.disabled ||
+    isGenerating ||
+    !aiConsent.checked ||
+    consentTranscript !== text ||
+    consentLanguage !== selectedLanguage
+  ) {
+    return;
+  }
+
+  if (text.length < 20) {
+    showAIMessage("Please provide a longer transcript.", "warning");
+
+    return;
+  }
+
+  if (text.length > 20000) {
+    showAIMessage(
+      "The transcript exceeds the maximum length of 20,000 characters.",
+      "warning",
+    );
+
+    return;
+  }
+
+  setAILoading(true);
+
+  showAIMessage("Analyzing your conversation...", "warning");
+
+  const controller = new AbortController();
+
+  const timeout = setTimeout(function () {
+    controller.abort();
+  }, 90000);
+
+  try {
+    const response = await fetch("/api/insights", {
+      method: "POST",
+
+      headers: {
+        "Content-Type": "application/json",
+      },
+
+      body: JSON.stringify({
+        transcript: text,
+        language: selectedLanguage,
+      }),
+
+      signal: controller.signal,
     });
 
-    link.classList.add("active");
+    const contentType = response.headers.get("content-type") || "";
 
-    link.setAttribute("aria-current", "location");
+    if (!contentType.includes("application/json")) {
+      throw new Error(
+        "The AI server is unavailable. Open SignBridge using http://localhost:3000.",
+      );
+    }
 
-    pageName.textContent =
-      link.childNodes[2]?.textContent?.trim() ||
-      link.textContent.replace("Soon", "").trim();
+    const data = await response.json();
 
-    setSidebar(false);
-  });
-});
+    if (!response.ok) {
+      throw new Error(data.error || "Unable to generate insights.");
+    }
 
-document.addEventListener("click", function (event) {
+    if (
+      typeof data.summary !== "string" ||
+      !data.summary.trim() ||
+      !Array.isArray(data.keyPoints) ||
+      !data.keyPoints.every(function (point) {
+        return typeof point === "string" && Boolean(point.trim());
+      })
+    ) {
+      throw new Error("Invalid AI response. Please try again.");
+    }
+
+    if (
+      transcript.value.trim() !== text ||
+      language.value !== selectedLanguage
+    ) {
+      throw new Error(
+        "The transcript changed during processing. Please generate new insights.",
+      );
+    }
+
+    analyzedTranscript = text;
+
+    analyzedLanguage = selectedLanguage;
+
+    displayAIResults(data);
+
+    showAIMessage(
+      "Insights generated successfully. You can review and edit them.",
+      "success",
+    );
+  } catch (error) {
+    if (error.name === "AbortError" || error.name === "TimeoutError") {
+      showAIMessage("The request timed out. Please try again.", "error");
+    } else if (error instanceof TypeError) {
+      showAIMessage(
+        "Unable to connect to the AI server. Make sure the backend is running.",
+        "error",
+      );
+    } else {
+      showAIMessage(error.message || "Unable to generate insights.", "error");
+    }
+  } finally {
+    clearTimeout(timeout);
+
+    resetAIConsent();
+
+    setAILoading(false);
+  }
+}
+
+function getInsightsText() {
+  const arabic = analyzedLanguage && analyzedLanguage.startsWith("ar");
+
+  return [
+    "SignBridge AI Insights",
+
+    "",
+
+    arabic ? "ملخص المحادثة" : "Conversation Summary",
+
+    aiSummary.value.trim(),
+
+    "",
+
+    arabic ? "أهم النقاط" : "Key Points",
+
+    aiKeyPoints.value.trim(),
+
+    "",
+
+    arabic
+      ? "محتوى تم إنشاؤه باستخدام الذكاء الاصطناعي، وقد يحتوي على أخطاء."
+      : "AI-generated content may contain errors.",
+  ].join("\n");
+}
+
+async function copyInsights() {
+  if (!hasAIResults() || !areAIResultsCurrent() || isGenerating) {
+    return;
+  }
+
+  try {
+    await copyText(getInsightsText());
+
+    showAIMessage("AI insights copied successfully.", "success");
+  } catch (error) {
+    showAIMessage("Unable to copy AI insights automatically.", "error");
+  }
+}
+
+function downloadInsights() {
+  if (!hasAIResults() || !areAIResultsCurrent() || isGenerating) {
+    return;
+  }
+
+  try {
+    downloadText(
+      getInsightsText(),
+
+      "SignBridge-Insights-" + getCurrentDate() + ".txt",
+    );
+
+    showAIMessage("AI insights download requested.", "success");
+  } catch (error) {
+    showAIMessage("Unable to download AI insights.", "error");
+  }
+}
+
+function initializePreferences() {
+  applyTheme(getPreference("theme") === "dark");
+
+  const savedFontSize = Number(getPreference("fontSize"));
+
+  if (savedFontSize >= 16 && savedFontSize <= 40) {
+    currentFontSize = savedFontSize;
+  }
+
+  const savedLanguage = getPreference("language");
+
   if (
-    sidebar.classList.contains("open") &&
-    !sidebar.contains(event.target) &&
-    !menuBtn.contains(event.target)
+    savedLanguage &&
+    Array.from(language.options).some(function (option) {
+      return option.value === savedLanguage;
+    })
   ) {
-    setSidebar(false);
+    language.value = savedLanguage;
   }
-});
 
-document.addEventListener("keydown", function (event) {
-  if (event.key === "Escape" && sidebar.classList.contains("open")) {
-    setSidebar(false);
-    menuBtn.focus();
-  }
-});
-
-document.addEventListener("fullscreenchange", function () {
-  const isFullscreen = Boolean(document.fullscreenElement);
-
-  fullscreenBtn.setAttribute(
-    "aria-label",
-    isFullscreen ? "Exit full screen" : "Enter full screen",
-  );
-
-  fullscreenBtn.title = isFullscreen ? "Exit full screen" : "Full screen";
-});
+  updateFontSize();
+}
 
 increaseFont.addEventListener("click", function () {
   currentFontSize = Math.min(currentFontSize + 2, 40);
@@ -576,40 +1060,87 @@ decreaseFont.addEventListener("click", function () {
 
 language.addEventListener("change", function () {
   savePreference("language", language.value);
+
+  resetAIConsent();
+
+  updateButtons();
 });
 
-transcript.addEventListener("input", updateButtons);
+transcript.addEventListener("input", function () {
+  resetAIConsent();
+
+  updateButtons();
+});
+
+aiConsent.addEventListener("change", function () {
+  if (aiConsent.checked) {
+    consentTranscript = transcript.value.trim();
+
+    consentLanguage = language.value;
+  } else {
+    resetAIConsent();
+  }
+
+  updateAIButtons();
+});
+
+aiSummary.addEventListener("input", function () {
+  updateAIButtons();
+
+  if (areAIResultsCurrent()) {
+    showAIMessage("Summary updated.", "success");
+  }
+});
+
+aiKeyPoints.addEventListener("input", function () {
+  updateAIButtons();
+
+  if (areAIResultsCurrent()) {
+    showAIMessage("Key points updated.", "success");
+  }
+});
+
+document.addEventListener("fullscreenchange", function () {
+  const isFullscreen = Boolean(document.fullscreenElement);
+
+  fullscreenBtn.setAttribute(
+    "aria-label",
+    isFullscreen ? "Exit full screen" : "Enter full screen",
+  );
+
+  fullscreenBtn.title = isFullscreen ? "Exit full screen" : "Full screen";
+});
 
 themeBtn.addEventListener("click", toggleTheme);
+
 startBtn.addEventListener("click", startListening);
+
 stopBtn.addEventListener("click", stopListening);
+
 clearBtn.addEventListener("click", clearTranscript);
+
 copyBtn.addEventListener("click", copyTranscript);
+
 editBtn.addEventListener("click", toggleEditing);
+
 downloadBtn.addEventListener("click", downloadTranscript);
+
 fullscreenBtn.addEventListener("click", toggleFullscreen);
+
 menuBtn.addEventListener("click", toggleSidebar);
 
-applyTheme(getPreference("theme") === "dark");
+generateBtn.addEventListener("click", generateInsights);
 
-const savedFontSize = Number(getPreference("fontSize"));
+copyInsightsBtn.addEventListener("click", copyInsights);
 
-if (savedFontSize >= 16 && savedFontSize <= 40) {
-  currentFontSize = savedFontSize;
-}
+downloadInsightsBtn.addEventListener("click", downloadInsights);
 
-const savedLanguage = getPreference("language");
+initializePreferences();
 
-if (
-  savedLanguage &&
-  Array.from(language.options).some(function (option) {
-    return option.value === savedLanguage;
-  })
-) {
-  language.value = savedLanguage;
-}
+initializeNavigation();
 
-navLinks[0].setAttribute("aria-current", "location");
+initializeRecognition();
 
-updateFontSize();
+resetAIConsent();
+
 updateButtons();
