@@ -73,7 +73,7 @@ app.post("/api/insights", async (req, res) => {
 
   try {
     const response = await ai.models.generateContent({
-      model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+      model: process.env.GEMINI_MODEL || "gemini-3.1-flash-lite",
       contents: JSON.stringify({
         transcript: text,
         outputLanguage,
